@@ -2,6 +2,7 @@
 
 import { getScenario, type ScenarioId } from "@/shared/scenarios/adapter";
 import type { CustomerBookingRecord } from "@/shared/scenarios/contracts";
+import type { PublicPackageDetail } from "./server/public-package-read";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -17,14 +18,40 @@ const nav = [
   ["Bantuan", "/bantuan"],
 ] as const;
 
+export type LiveHomeBooking = {
+  id: string;
+  status: CustomerBookingRecord["status"];
+  wedding_date: string;
+  wedding_start_time: string;
+  wedding_location: string;
+  package_snapshot: { name: string; description: string; durationMinutes: number };
+};
+type HomeBooking = Pick<CustomerBookingRecord, "id" | "status" | "packageName" | "date" | "startTime" | "location">;
+
+const fixturePackages = [
+  { id: "intimate", name: "The Intimate Care", durationMinutes: 180, description: "Perhatian personal untuk momen pernikahan yang intim, hangat, dan penuh makna." },
+  { id: "gentle", name: "The Gentle Companion", durationMinutes: 300, description: "Teman setia dari persiapan hingga prosesi utama, dengan perhatian pada setiap detail kecil." },
+  { id: "full-day", name: "The Full Day Care", durationMinutes: 480, description: "Pendampingan lebih menyeluruh untuk rangkaian hari istimewa yang panjang dan dinamis." },
+];
+
 export function CustomerHome({
   scenarioId,
-}: Readonly<{ scenarioId: ScenarioId }>) {
-  const scenario = getScenario(scenarioId);
-  const records = scenario.readModel.surface === "customer"
+  liveBookings,
+  livePackages,
+  bookingsError = false,
+  packagesError = false,
+}: Readonly<{ scenarioId?: ScenarioId; liveBookings?: readonly LiveHomeBooking[];
+  livePackages?: readonly PublicPackageDetail[]; bookingsError?: boolean; packagesError?: boolean }>) {
+  const scenario = scenarioId ? getScenario(scenarioId) : null;
+  if (scenario && scenario.readModel.surface !== "customer") return null;
+  const records: readonly HomeBooking[] = scenario?.readModel.surface === "customer"
     ? (scenario.readModel.bookingHistory?.records ?? [])
-    : [];
-  if (scenario.readModel.surface !== "customer") return null;
+    : (liveBookings ?? []).map((booking) => ({
+      id: booking.id, status: booking.status, packageName: booking.package_snapshot.name,
+      date: booking.wedding_date.slice(0, 10), startTime: booking.wedding_start_time.slice(0, 5),
+      location: booking.wedding_location,
+    }));
+  const packages = scenarioId ? fixturePackages : (livePackages ?? []);
   const activeBookings = records.filter((record) => record.status !== "Dibatalkan");
   const waitingBookings = records.filter(
     (record) => record.status === "Menunggu Konfirmasi",
@@ -58,9 +85,8 @@ export function CustomerHome({
               paling sesuai untukmu.
             </p>
             <div className={styles.actions}>
-              <button className={styles.primary} type="button">
-                Mulai Booking <Arrow />
-              </button>
+              {scenarioId ? <button className={styles.primary} type="button">Mulai Booking <Arrow /></button>
+                : <Link className={styles.primary} href="/booking">Mulai Booking <Arrow /></Link>}
               <a className={styles.secondary} href="#packages">
                 Lihat Pilihan Paket
               </a>
@@ -80,12 +106,12 @@ export function CustomerHome({
           </div>
         </section>
         <section aria-label="Ringkasan akun" className={styles.stats}>
-          <Stat icon="calendar" label="Booking Aktif" value={String(activeBookings.length)} />
-          <Stat icon="clock" label="Menunggu Konfirmasi" value={String(waitingBookings.length)} />
+          <Stat icon="calendar" label="Booking Aktif" value={bookingsError ? "—" : String(activeBookings.length)} />
+          <Stat icon="clock" label="Menunggu Konfirmasi" value={bookingsError ? "—" : String(waitingBookings.length)} />
           <Stat
             icon="pin"
             label="Jadwal Terdekat"
-            value={nearestBooking ? formatShortDate(nearestBooking.date) : "Belum ada"}
+            value={bookingsError ? "Belum tersedia" : nearestBooking ? formatShortDate(nearestBooking.date) : "Belum ada"}
           />
         </section>
         <section
@@ -110,7 +136,9 @@ export function CustomerHome({
                   Lihat Semua →
                 </Link>
               </div>
-              {records.length === 0 ? (
+              {bookingsError ? (
+                <div className={styles.empty} role="alert"><h4>Booking belum dapat ditampilkan.</h4><p>Coba muat ulang halaman.</p></div>
+              ) : records.length === 0 ? (
                 <div className={styles.empty}>
                   <div aria-hidden="true" className={styles.emptyIllustration}>
                     ♡
@@ -172,35 +200,28 @@ export function CustomerHome({
               <p className={styles.eyebrow}>OUR CARE COLLECTION</p>
               <h2 id="packagesTitle">A little care, just for you.</h2>
               <p>
-                Tiga pilihan pendampingan personal untuk membuat hari
-                pernikahanmu terasa lebih tenang dan istimewa.
+                Pilihan pendampingan personal untuk membuat hari pernikahanmu
+                terasa lebih tenang dan istimewa.
               </p>
             </div>
-            <a className={styles.textLink} href="#packages">
+            <Link className={styles.textLink} href={scenarioId ? "#packages" : "/booking"}>
               Lihat Semua Detail <Arrow />
-            </a>
+            </Link>
           </div>
-          <div className={styles.packages}>
-            <Package
-              number="01."
-              note="3 JAM PENDAMPINGAN"
-              title="The Intimate Care"
-              packageId="intimate"
-            />
-            <Package
-              featured
-              number="02."
-              note="5 JAM PENDAMPINGAN"
-              title="The Gentle Companion"
-              packageId="gentle"
-            />
-            <Package
-              number="03."
-              note="8 JAM PENDAMPINGAN"
-              title="The Full Day Care"
-              packageId="full-day"
-            />
-          </div>
+          {packagesError ? <p className={styles.collectionState} role="alert">Paket belum dapat dimuat. Coba muat ulang halaman.</p>
+            : packages.length === 0 ? <p className={styles.collectionState} role="status">Belum ada paket yang dipublikasikan. Booking belum dapat dimulai.</p>
+            : <div className={styles.packages} data-count={packages.length}>
+              {packages.map((pkg, index) => <Package
+                key={pkg.id}
+                featured={Boolean(scenarioId) && index === 1}
+                number={`${String(index + 1).padStart(2, "0")}.`}
+                note={`${pkg.durationMinutes % 60 === 0 ? pkg.durationMinutes / 60 : pkg.durationMinutes} ${pkg.durationMinutes % 60 === 0 ? "JAM" : "MENIT"} PENDAMPINGAN`}
+                title={pkg.name}
+                details={pkg.description}
+                packageId={pkg.id}
+                live={!scenarioId}
+              />)}
+            </div>}
         </section>
         <section
           aria-labelledby="helpTitle"
@@ -227,7 +248,7 @@ export function CustomerHome({
 
 function BookingPreview({
   records,
-}: Readonly<{ records: readonly CustomerBookingRecord[] }>) {
+}: Readonly<{ records: readonly HomeBooking[] }>) {
   return (
     <div className={styles.bookingPreview}>
       {records.slice(-2).reverse().map((record) => (
@@ -540,19 +561,18 @@ function Package({
   number,
   packageId,
   title,
+  details,
+  live = false,
 }: Readonly<{
   featured?: boolean;
   note: string;
   number: string;
   packageId: string;
   title: string;
+  details: string;
+  live?: boolean;
 }>) {
-  const details =
-    title === "The Intimate Care"
-      ? "Perhatian personal untuk momen pernikahan yang intim, hangat, dan penuh makna."
-      : title === "The Gentle Companion"
-        ? "Teman setia dari persiapan hingga prosesi utama, dengan perhatian pada setiap detail kecil."
-        : "Pendampingan lebih menyeluruh untuk rangkaian hari istimewa yang panjang dan dinamis.";
+  const bookingHref = `/booking?packageId=${encodeURIComponent(packageId)}`;
   return (
     <article className={`${styles.package} ${featured ? styles.featured : ""}`}>
       {featured && <div className={styles.ribbon}>SIGNATURE CARE</div>}
@@ -563,10 +583,9 @@ function Package({
       <h3>{title}</h3>
       <p>{details}</p>
       <div className={styles.packageAction}>
-        <button data-package={packageId} type="button">
-          Pilih Paket <Arrow />
-        </button>
-        <a href="#packages">Detail Paket</a>
+        {live ? <Link className={styles.packageSelect} href={bookingHref}>Pilih Paket <Arrow /></Link>
+          : <button data-package={packageId} type="button">Pilih Paket <Arrow /></button>}
+        {live ? <Link href={bookingHref}>Detail Paket</Link> : <a href="#packages">Detail Paket</a>}
       </div>
     </article>
   );

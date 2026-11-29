@@ -14,8 +14,16 @@
 }
 .breadcrumb {
   font-size: 11px;
+  line-height: normal;
   color: #988184;
   margin: 0 0 26px;
+}
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
 }
 .breadcrumb a {
   text-decoration: underline;
@@ -25,6 +33,7 @@
   margin: 0;
   color: #ad7a7a;
   font-size: 10px;
+  line-height: normal;
   font-weight: 800;
   letter-spacing: 2.4px;
 }
@@ -279,11 +288,84 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 13px;
+  align-items: start;
 }
 .packageDetail {
-  margin: -11px 0 0;
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  margin: 0 0 4px;
+  padding: 16px;
+  border: 1px solid #eee1dd;
+  border-radius: 9px;
+  background: #fffdfc;
+  color: #80666a;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.packageDetail p {
+  margin: 0;
+}
+.packageDescription {
+  white-space: pre-wrap;
+}
+.packageFact {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.packageFact > span,
+.packageItems > span {
   color: #9d7b7b;
   font-size: 11px;
+  font-weight: 700;
+}
+.packageFact strong {
+  color: #76545b;
+  font-size: 13px;
+}
+.packageItems ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+.packageItems li + li {
+  margin-top: 4px;
+}
+.packageItems details {
+  margin-top: 10px;
+}
+.packageItems summary {
+  width: fit-content;
+  color: #925459;
+  cursor: pointer;
+  font-weight: 700;
+}
+.selectedPackage {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid #eadbd7;
+  border-radius: 9px;
+  background: #fbf3f1;
+}
+.selectedPackage p {
+  margin: 0;
+  color: #ad7a7a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2.4px;
+}
+.selectedPackage h3 {
+  margin: 7px 0 0;
+  color: #503840;
+  font: normal 25px Georgia, "Palatino Linotype", serif;
+  overflow-wrap: anywhere;
+}
+.fieldHint {
+  color: #9e8888;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.5;
 }
 .summary {
   display: grid;
@@ -309,6 +391,7 @@
 .summary span {
   color: #947a7b;
   font-size: 11px;
+  overflow-wrap: anywhere;
 }
 .message {
   margin: 0;

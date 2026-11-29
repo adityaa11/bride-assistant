@@ -180,13 +180,14 @@ test("live closure, booking reservation and date-only calendar share one transac
     await adminPage.screenshot({ path: `${output}/admin-decision-desktop.png`, fullPage: true });
     const customerPage = await customer.newPage();
     await customerPage.goto(`/booking?packageId=${packageId}`);
-    await expect(customerPage.getByRole("heading", { name: "Tanggal wedding" })).toBeVisible();
+    await expect(customerPage.getByText("WEDDING CALENDAR")).toBeVisible();
     await expect(customerPage.getByRole("status").filter({ hasText: /tanggal/ }).first()).toBeVisible();
     for (let step = 0; step < 3; step++) await customerPage.getByRole("button", { name: "Bulan berikutnya" }).click();
     await expect(customerPage.getByRole("button", { name: /2027-02-14, tidak tersedia/ })).toBeDisabled();
     const freeDay = customerPage.getByRole("button", { name: /2027-02-18, tersedia/ });
     await freeDay.focus(); await expect(freeDay).toBeFocused(); await freeDay.press("Enter");
-    await expect(customerPage.getByText("Tanggal dipilih dari ketersediaan server.")).toBeVisible();
+    await expect(customerPage.getByText("Tanggal dipilih melalui kalender di sebelah kiri.")).toBeVisible();
+    await expect(customerPage.getByLabel("Tanggal wedding")).toHaveValue("18 Februari 2027");
     await customerPage.evaluate(() => scrollTo(0, 0));
     await customerPage.screenshot({ path: `${output}/customer-calendar-desktop.png`, fullPage: true });
     await customerPage.setViewportSize({ width: 390, height: 844 });

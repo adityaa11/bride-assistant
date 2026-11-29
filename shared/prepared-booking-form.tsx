@@ -2,34 +2,37 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import styles from "./prepared-booking-form.module.css";
+import type { PublicPackageDetail } from "./server/public-package-read";
 import { LiveAvailabilityCalendar } from "./live-availability-calendar";
+import styles from "./customer-booking.module.css";
 
 type FormValue = { customerName: string; whatsapp: string; email: string; weddingDate: string;
   weddingStartTime: string; weddingLocation: string; note: string };
 const initial: FormValue = { customerName: "", whatsapp: "", email: "", weddingDate: "",
   weddingStartTime: "", weddingLocation: "", note: "" };
-const labels: { name: keyof FormValue; label: string; type?: string; required?: boolean; hint?: string }[] = [
-  { name: "customerName", label: "Nama lengkap", required: true },
-  { name: "whatsapp", label: "WhatsApp", type: "tel", required: true, hint: "Gunakan format internasional, misalnya +628123456789." },
-  { name: "email", label: "Email", type: "email", required: true },
-  { name: "weddingStartTime", label: "Waktu mulai", type: "time", required: true },
-  { name: "weddingLocation", label: "Lokasi wedding", required: true },
-  { name: "note", label: "Catatan tambahan" },
-];
+const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+const longDate = (value: string) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" })
+  .format(new Date(`${value}T00:00:00`));
 
-export function PreparedBookingForm({ packageId }: { packageId: string }) {
-  const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
+export function PreparedBookingForm({ packages, selectedId, prepared }: {
+  packages: readonly PublicPackageDetail[]; selectedId?: string; prepared: boolean;
+}) {
+  const [packageId, setPackageId] = useState(selectedId ?? "");
+  const [submissionKey] = useState(() => crypto.randomUUID());
   const [form, setForm] = useState(initial);
   const [state, setState] = useState<"idle" | "loading" | "error" | "success">("idle");
   const [message, setMessage] = useState("");
   const [bookingId, setBookingId] = useState("");
   const [availabilityRevision, setAvailabilityRevision] = useState(0);
+  const selectedPackage = packages.find((pkg) => pkg.id === packageId);
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setState("loading"); setMessage("Mengirim pengajuan…");
+    event.preventDefault();
+    if (!prepared || !selectedPackage || !form.weddingDate) return;
+    setState("loading"); setMessage("Mengirim pengajuan…");
     try {
       const response = await fetch("/api/customer/bookings", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, note: form.note || null, packageId, submissionKey }) });
+        body: JSON.stringify({ ...form, note: form.note || null, packageId: selectedPackage.id, submissionKey }) });
       const result = await response.json();
       if (!response.ok) {
         setState("error"); setMessage(result.error === "CONFLICT" ? "Kunci pengajuan ini sudah dipakai untuk data berbeda. Periksa data atau mulai pengajuan baru." :
@@ -44,19 +47,67 @@ export function PreparedBookingForm({ packageId }: { packageId: string }) {
       setState("error"); setMessage("Koneksi terputus. Coba lagi; pengajuan yang sama menggunakan kunci yang sama.");
     }
   }
-  return <form className={styles.form} onSubmit={submit}>
-    <h3>Lengkapi pengajuan booking</h3>
-    <div><h4>Tanggal wedding</h4><LiveAvailabilityCalendar selected={form.weddingDate} onSelect={(weddingDate) => setForm((current) => ({ ...current, weddingDate }))} revision={availabilityRevision} />
-      <p className={styles.hint}>Tanggal dipilih dari ketersediaan server. Pengajuan terakhir diperiksa lagi saat dikirim.</p></div>
-    <div className={styles.grid}>{labels.map(({ name, label, type, required, hint }) => <label key={name}>
-      <span>{label}</span><input name={name} type={type || "text"} value={form[name]} required={required} maxLength={name === "note" ? 2000 : undefined}
-        onChange={(event) => setForm((current) => ({ ...current, [name]: event.target.value }))} disabled={state === "success"} />
-      {hint && <small>{hint}</small>}
-    </label>)}</div>
-    <p className={styles.hint}>Harga dan promo dihitung ulang saat pengajuan disimpan. WhatsApp belum tersedia; booking tetap tersimpan.</p>
-    {state === "success" ? <div className={styles.actions}><Link href="/booking-saya">Lihat Booking Saya →</Link><button type="button" onClick={() => {
-      setSubmissionKey(crypto.randomUUID()); setForm(initial); setBookingId(""); setMessage(""); setState("idle");
-    }}>Buat pengajuan lain</button></div> : <button className={styles.submit} type="submit" disabled={state === "loading" || !form.weddingDate}>{state === "loading" ? "Menyimpan…" : "Ajukan Booking"}</button>}
-    {message && <p role={state === "error" ? "alert" : "status"} className={styles.message}>{message}{bookingId && <span className={styles.visuallyHidden}> Nomor booking tersimpan.</span>}</p>}
-  </form>;
+
+  if (state === "success") return <section role="status" aria-live="polite" className={styles.success}>
+    <div className={styles.successIcon} aria-hidden="true">✓</div>
+    <div className={styles.eyebrow}>REQUEST RECEIVED</div>
+    <h2>Booking berhasil diajukan ♡</h2><b>Menunggu Konfirmasi</b>
+    <p>{message}</p><Link className={styles.submit} href="/booking-saya">Lihat Booking Saya</Link>
+    <span className={styles.visuallyHidden}>Nomor booking {bookingId} tersimpan.</span>
+  </section>;
+
+  return <div className={styles.grid} id="bookingContents">
+    <LiveAvailabilityCalendar bookingLayout selected={form.weddingDate}
+      onSelect={(weddingDate) => setForm((current) => ({ ...current, weddingDate }))}
+      revision={availabilityRevision} />
+    <section aria-labelledby="formTitle" className={`${styles.card} ${styles.formCard}`}>
+      <header className={styles.formHead}>
+        <div className={styles.eyebrow}>NEW BOOKING REQUEST</div>
+        <h2 id="formTitle">Detail pendampingan</h2>
+        <p>Lengkapi informasi berikut untuk mengajukan booking.</p>
+      </header>
+      <form className={styles.form} onSubmit={submit}>
+        <label>Pilihan Paket *
+          <select aria-label="Pilihan Paket" value={packageId} required onChange={(event) => setPackageId(event.target.value)}>
+            <option value="">Pilih paket pendampingan</option>
+            {packages.map((pkg) => <option key={pkg.id} value={pkg.id}>{pkg.name} · {pkg.durationMinutes / 60} jam pendampingan</option>)}
+          </select>
+        </label>
+        {selectedPackage && <div aria-label="Paket pilihan" className={styles.selectedPackage}>
+          <p>PAKET PILIHAN</p><h3>{selectedPackage.name}</h3>
+        </div>}
+        {selectedPackage && <div className={styles.packageDetail}>
+          {selectedPackage.description && <p className={styles.packageDescription}>{selectedPackage.description}</p>}
+          <div className={styles.packageFact}><span>Harga dasar</span><strong>{rupiah.format(selectedPackage.basePrice)}</strong></div>
+          {selectedPackage.items.length > 0 && <div className={styles.packageItems}>
+            <span>Isi paket ({selectedPackage.items.length})</span>
+            <ul>{selectedPackage.items.slice(0, 3).map((item) => <li key={item.id}>{item.name}</li>)}</ul>
+            {selectedPackage.items.length > 3 && <details><summary>Lihat {selectedPackage.items.length - 3} layanan lainnya</summary>
+              <ul>{selectedPackage.items.slice(3).map((item) => <li key={item.id}>{item.name}</li>)}</ul>
+            </details>}
+          </div>}
+          {selectedPackage.offer && <div className={styles.packageFact}><span>Promo tersedia</span><strong>{selectedPackage.offer.title}</strong></div>}
+        </div>}
+        <div className={styles.two}>
+          <label>Nama Lengkap *<input name="customerName" autoComplete="name" placeholder="Nama lengkap" value={form.customerName} maxLength={120} required onChange={(event) => setForm((current) => ({ ...current, customerName: event.target.value }))} /></label>
+          <label>WhatsApp *<input name="whatsapp" type="tel" autoComplete="tel" inputMode="tel" placeholder="+628xxxxxxxxxx" value={form.whatsapp} required onChange={(event) => setForm((current) => ({ ...current, whatsapp: event.target.value }))} /></label>
+        </div>
+        <label>Email *<input name="email" type="email" autoComplete="email" placeholder="nama@email.com" value={form.email} maxLength={254} required onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} /></label>
+        <div className={styles.two}>
+          <label>Tanggal wedding *<input name="weddingDate" placeholder="Pilih dari kalender" value={form.weddingDate ? longDate(form.weddingDate) : ""} readOnly required /><span className={styles.fieldHint}>Tanggal dipilih melalui kalender di sebelah kiri.</span></label>
+          <label>Waktu mulai *<input name="weddingStartTime" type="time" value={form.weddingStartTime} required onChange={(event) => setForm((current) => ({ ...current, weddingStartTime: event.target.value }))} /></label>
+        </div>
+        <label>Lokasi wedding *<input name="weddingLocation" placeholder="Venue, area, atau kota" value={form.weddingLocation} maxLength={500} required onChange={(event) => setForm((current) => ({ ...current, weddingLocation: event.target.value }))} /></label>
+        <label>Catatan<textarea name="note" placeholder="Informasi prosesi, kebutuhan khusus, atau detail lainnya" value={form.note} maxLength={2000} onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))} /></label>
+        <div className={styles.summary}><small>RINGKASAN PENGAJUAN</small>
+          <strong>{form.weddingDate ? longDate(form.weddingDate) : "Belum ada tanggal dipilih"}</strong>
+          <span>{selectedPackage ? `${selectedPackage.name} · ${selectedPackage.durationMinutes / 60} jam pendampingan` : "Pilih paket pendampingan dan tanggal wedding."}</span>
+        </div>
+        {message && <p role={state === "error" ? "alert" : "status"} className={styles.message}>{message}</p>}
+        <button className={styles.submit} type="submit" disabled={!prepared || !selectedPackage || !form.weddingDate || state === "loading"}>{state === "loading" ? "Menyimpan…" : <>Ajukan Booking <span aria-hidden="true">→</span></>}</button>
+        {!prepared && <p role="status" className={styles.tip}>Pengajuan booking belum tersedia.</p>}
+        <p className={styles.tip}>Booking yang diajukan akan memiliki status <strong>Menunggu Konfirmasi</strong>. Tim Ranur akan memeriksa jadwal dan mengonfirmasi detailnya.</p>
+      </form>
+    </section>
+  </div>;
 }

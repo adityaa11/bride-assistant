@@ -157,7 +157,7 @@ test("live customer auth routes use Better Auth while named fixture states remai
   assert.doesNotMatch(liveAuth, /localStorage|sessionStorage/);
 });
 
-test("customer home and help routes use declared fixtures and never enable a live WhatsApp URL", async () => {
+test("customer home reads own bookings and published packages while named review states retain fixtures", async () => {
   const [homePage, homeStates, helpPage, customerHome, catalogue] = await Promise.all([
     readFile(resolve(root, "app/(customer)/beranda/page.tsx"), "utf8"),
     readFile(resolve(root, "app/(customer)/beranda/[state]/page.tsx"), "utf8"),
@@ -167,6 +167,10 @@ test("customer home and help routes use declared fixtures and never enable a liv
   ]);
 
   for (const source of [homePage, homeStates, helpPage]) assert.match(source, /Customer(?:Home|Help)/);
+  assert.match(homePage, /listCustomerBookings/);
+  assert.match(homePage, /loadPublicPackages/);
+  assert.doesNotMatch(homePage, /scenarioId|customer\.home-success|localStorage/);
+  assert.match(homeStates, /scenarioId/);
   for (const scenario of ["customer.home-success", "customer.home-empty", "customer.whatsapp-unavailable"]) assert.match(catalogue, new RegExp(scenario.replaceAll(".", "\\.")));
   assert.match(customerHome, /getScenario/);
   assert.match(customerHome, /setMessage\(scenario\.state\.message\)/);
