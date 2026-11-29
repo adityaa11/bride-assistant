@@ -1,0 +1,14 @@
+.git
+.atlas
+.agents
+.next
+.next-t18
+.local-storage
+.vercel
+node_modules
+test-results
+tsconfig.tsbuildinfo
+.env*
+Dockerfile*
+compose*.yaml
+*.log

@@ -23,8 +23,10 @@ export function databaseConfig(env = process.env) {
     if (!env.DATABASE_EXPECTED_HOST || url.hostname !== env.DATABASE_EXPECTED_HOST) throw new DatabaseConfigError("DATABASE_TARGET_MISMATCH");
     if (url.searchParams.get("sslmode") !== "verify-full") throw new DatabaseConfigError("DATABASE_TLS_UNSAFE");
     if (!url.hostname.endsWith(".aws.neon.tech")) throw new DatabaseConfigError("DATABASE_TARGET_MISMATCH");
-  } else if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname)) {
-    throw new DatabaseConfigError("DATABASE_LOCAL_TARGET_UNSAFE");
+  } else {
+    const localHosts = ["localhost", "127.0.0.1", "::1", "[::1]"];
+    if (env.DATABASE_LOCAL_DOCKER === "1") localHosts.push("postgres");
+    if (!localHosts.includes(url.hostname)) throw new DatabaseConfigError("DATABASE_LOCAL_TARGET_UNSAFE");
   }
   return {
     host: url.hostname,

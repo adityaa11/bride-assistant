@@ -1,0 +1,45 @@
+name: bride-assistant
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: bride_local
+      POSTGRES_USER: bride_local
+      POSTGRES_PASSWORD: ${M2_LOCAL_DB_PASSWORD:-bride_local_dev_password}
+    ports:
+      - "127.0.0.1:${M2_LOCAL_PG_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bride_local -d bride_local"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build:
+      context: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_MODE: local
+      DATABASE_EXPECTED_NAME: bride_local
+      DATABASE_LOCAL_DOCKER: "1"
+      DATABASE_URL: postgresql://bride_local:${M2_LOCAL_DB_PASSWORD:-bride_local_dev_password}@postgres:5432/bride_local
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-bride-assistant-local-development-secret-change-me}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      M3_T05_PREPARED_ROUTES: "1"
+      M3_T06_PREPARED_ROUTES: "1"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/system/database').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+
+volumes:
+  postgres_data:
