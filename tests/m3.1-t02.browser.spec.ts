@@ -102,6 +102,13 @@ test("live Booking Saya uses own snapshots and source hierarchy", async ({ brows
     await summary.click();
     await expect(page.getByRole("status").filter({ hasText: "Ringkasan booking berhasil disalin" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(first.id);
+    observations.clipboardSuccess = { selectedBookingId: first.id, announcement: "Ringkasan booking berhasil disalin." };
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined }));
+    expect(await page.evaluate(() => navigator.clipboard === undefined)).toBe(true);
+    await summary.click();
+    await expect(page.getByRole("status").filter({ hasText: "Tidak dapat menyalin otomatis" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Ringkasan booking berhasil disalin" })).toHaveCount(0);
+    observations.clipboardUnavailable = { clipboardApi: "unavailable", announcement: "Tidak dapat menyalin otomatis. Silakan salin detail booking secara manual.", successAnnouncementAbsent: true };
     const measurements: Record<string, unknown> = {};
     for (const width of widths) {
       await page.setViewportSize({ width, height: 960 });
@@ -114,9 +121,23 @@ test("live Booking Saya uses own snapshots and source hierarchy", async ({ brows
     }
     for (const width of [1280, 820, 390]) {
       await page.setViewportSize({ width, height: 960 }); await page.goto("/booking");
-      observations[`bookingIntro${width}`] = await page.evaluate(() => { const crumb = document.querySelector('nav[aria-label="Breadcrumb"]')!.getBoundingClientRect(); const title = document.querySelector("h1")!.getBoundingClientRect(); return { crumb: { x: crumb.x, y: crumb.y }, title: { x: title.x, y: title.y } }; });
+      observations[`bookingIntro${width}`] = await measureIntro(page);
       await page.screenshot({ path: `${output}/booking-${width}.png`, fullPage: true });
       await page.goto("/booking-saya");
+      observations[`historyIntro${width}`] = await measureIntro(page);
+      await page.screenshot({ path: `${output}/history-${width}.png`, fullPage: true });
+      const booking = observations[`bookingIntro${width}`] as IntroMeasurement;
+      const history = observations[`historyIntro${width}`] as IntroMeasurement;
+      for (const intro of [booking, history]) {
+        expect(intro.breadcrumb.font).toBe("11px");
+        expect(intro.breadcrumb.x).toBe(intro.eyebrow.x);
+        expect(intro.eyebrow.x).toBe(intro.title.x);
+        expect(intro.title.x).toBe(intro.description.x);
+        expect(intro.breadcrumbToEyebrowGap).toBe(26);
+        expect(intro.topPadding).toBe(width === 390 ? 41 : 62);
+      }
+      expect(booking.breadcrumb.x).toBe(history.breadcrumb.x);
+      expect(booking.breadcrumb.y).toBe(history.breadcrumb.y);
     }
     await page.goto(`/booking?packageId=${packageId}`);
     await expect(page.getByRole("heading", { name: "Detail pendampingan" })).toBeVisible();
@@ -148,3 +169,22 @@ test("live Booking Saya uses own snapshots and source hierarchy", async ({ brows
     await writeFile(`${output}/observations.json`, JSON.stringify(observations, null, 2));
   } finally { await owner.close(); await other.close(); }
 });
+
+type IntroMeasurement = { breadcrumb: { x: number; y: number; font: string }; eyebrow: { x: number; y: number };
+  title: { x: number; y: number }; description: { x: number; y: number }; breadcrumbToEyebrowGap: number; topPadding: number };
+async function measureIntro(page: import("@playwright/test").Page): Promise<IntroMeasurement> {
+  return page.evaluate(() => {
+    const breadcrumb = document.querySelector<HTMLElement>('nav[aria-label="Breadcrumb"]')!;
+    const wrap = breadcrumb.parentElement!;
+    const section = wrap.parentElement!;
+    const eyebrow = breadcrumb.nextElementSibling!;
+    const title = wrap.querySelector("h1")!;
+    const description = title.nextElementSibling!;
+    const point = (element: Element) => { const rect = element.getBoundingClientRect(); return { x: rect.x, y: rect.y }; };
+    const breadcrumbRect = breadcrumb.getBoundingClientRect();
+    return { breadcrumb: { ...point(breadcrumb), font: getComputedStyle(breadcrumb).fontSize }, eyebrow: point(eyebrow),
+      title: point(title), description: point(description),
+      breadcrumbToEyebrowGap: eyebrow.getBoundingClientRect().y - breadcrumbRect.bottom,
+      topPadding: Number.parseFloat(getComputedStyle(section).paddingTop) };
+  });
+}
