@@ -372,6 +372,7 @@
   right: -140px;
   width: 490px;
   height: 490px;
+  border-color: #fdf1eea6;
 }
 .heroArt:after {
   right: -40px;
@@ -1457,7 +1458,7 @@
   position: relative;
 }
 .heroCopy {
-  padding: 51px 48px;
+  padding: 51px 48px 44px;
   position: relative;
   z-index: 2;
 }
@@ -1984,8 +1985,72 @@
   color: var(--rose);
 }
 
-/* Keep the mapped desktop hero from overriding the mobile composition above. */
+/* Keep the source hero breakpoints after the mapped base rules. */
+@media (max-width: 1050px) {
+  .brand img {
+    width: 56px;
+    height: 53px;
+  }
+  .brand strong {
+    font-size: 20px;
+  }
+  .heroCopy {
+    padding: 41px 34px;
+  }
+  .hero h2 {
+    font-size: 48px;
+  }
+  .botanical {
+    right: -20px;
+  }
+  .heroArt span {
+    left: 0;
+  }
+}
+@media (max-width: 820px) {
+  .nav {
+    height: 72px;
+  }
+  .hero {
+    grid-template-columns: 1.04fr 0.96fr;
+  }
+  .hero h2 {
+    font-size: clamp(36px, 5.5vw, 47px);
+  }
+  .heroCopy > p:not(.eyebrow) {
+    font-size: 12px;
+  }
+  .heroArt {
+    min-height: 355px;
+  }
+  .botanical {
+    right: -22px;
+    width: 265px;
+  }
+  .heroArt span {
+    bottom: 34px;
+    width: 150px;
+  }
+  .heroArt span strong {
+    font-size: 17px;
+  }
+}
 @media (max-width: 640px) {
+  .nav {
+    height: 68px;
+  }
+  .brand img {
+    width: 48px;
+    height: 48px;
+  }
+  .brand strong {
+    font-size: 17px;
+    letter-spacing: 1.7px;
+  }
+  .brand small {
+    font-size: 7px;
+    letter-spacing: 1.8px;
+  }
   .hero {
     grid-template-columns: 1fr;
     min-height: auto;

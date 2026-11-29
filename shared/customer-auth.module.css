@@ -146,7 +146,7 @@
   right: -75px;
   bottom: -20px;
   width: min(560px, 100%);
-  height: 560px;
+  aspect-ratio: 540 / 560;
   background: #985c62;
   opacity: 0.67;
   pointer-events: none;
@@ -463,7 +463,6 @@
     right: -60px;
     bottom: -70px;
     width: 215px;
-    height: 223px;
     opacity: 0.3;
   }
   .editorialFooter {
