@@ -1,0 +1,14 @@
+.intro{padding:62px 0 38px;font-family:Inter,"Segoe UI",Arial,sans-serif}
+.booking{background:linear-gradient(118deg,#fff9f6,#f8ece8 68%,#f8e6e4)}
+.history{background:linear-gradient(114deg,#fff9f7,#f8eeeb 75%,#f4e1df);border-bottom:1px solid var(--border);position:relative;overflow:hidden}
+.history:after{content:"✧";position:absolute;right:6%;top:-82px;font:300px Georgia,serif;color:#e7c9c425;pointer-events:none}
+.wrap{width:min(1180px,calc(100% - 48px));margin:auto;position:relative;z-index:1}
+.breadcrumb{font-size:11px;line-height:normal;color:#988184;margin:0 0 26px}
+.breadcrumb a{text-decoration:underline;text-underline-offset:3px}
+.eyebrow{margin:0;color:#ad7a7a;font-size:10px;line-height:normal;font-weight:800;letter-spacing:2.4px}
+.intro h1{max-width:850px;margin:12px 0 15px;color:#503840;font:normal clamp(38px,4.1vw,58px)/1.1 Georgia,"Palatino Linotype",serif;letter-spacing:-1.1px}
+.intro h1 em{color:#925459;font-weight:normal}
+.description{max-width:630px;color:#6b575c;font-size:13px;line-height:1.65}
+.history h1{color:#6c444b}.history h1 em{color:#ad7873}
+@media(max-width:640px){.intro{padding:41px 0 30px}.wrap{width:min(1180px,calc(100% - 28px))}}
+@media(max-width:640px){.history .description + a{display:flex;width:100%;justify-content:center}}

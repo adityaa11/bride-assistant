@@ -3,10 +3,21 @@ import { listCustomerBookings, preparedBookingEnabled, readCustomerBooking } fro
 
 export default async function BookingHistoryPage() {
   if (!preparedBookingEnabled()) return <CustomerBookingRecords records={[]} unavailable />;
-  const result = await listCustomerBookings();
-  if (!result.ok) return <CustomerBookingRecords records={[]} error />;
-  const records = JSON.parse(JSON.stringify(result.value));
-  const detail = records[0] ? await readCustomerBooking(records[0].id) : null;
-  const initialHistory = detail?.ok ? JSON.parse(JSON.stringify((detail.value as { history: unknown[] }).history)) : [];
-  return <CustomerBookingRecords records={records} initialHistory={initialHistory} />;
+  let records = [];
+  let initialHistory = [];
+  let initialDetailError = false;
+  let error = false;
+  try {
+    const result = await listCustomerBookings();
+    if (!result.ok) error = true;
+    else {
+      records = JSON.parse(JSON.stringify(result.value));
+      try {
+        const detail = records[0] ? await readCustomerBooking(records[0].id) : null;
+        initialHistory = detail?.ok ? JSON.parse(JSON.stringify((detail.value as { history: unknown[] }).history)) : [];
+        initialDetailError = Boolean(detail && !detail.ok);
+      } catch { initialDetailError = true; }
+    }
+  } catch { error = true; }
+  return <CustomerBookingRecords records={records} initialHistory={initialHistory} initialDetailError={initialDetailError} error={error} />;
 }
