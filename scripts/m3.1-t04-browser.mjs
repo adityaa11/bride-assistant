@@ -1,5 +1,5 @@
 import { spawn, execFileSync } from "node:child_process";
-import { copyFile, mkdir, rm, stat } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 
@@ -12,6 +12,7 @@ const dockerEnv = { ...process.env, M2_LOCAL_DB_PASSWORD: password, M2_LOCAL_PG_
 const docker = (...args) => execFileSync("docker", ["compose", "-p", project, "-f", "compose.m2-local.yaml", ...args],
   { env: dockerEnv, encoding: "utf8" }).trim();
 let server; let started = false;
+const nextEnvBefore = await readFile(resolve("next-env.d.ts"));
 try {
   try { await stat(route); throw new Error("Test route already exists; refusing to overwrite it"); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
@@ -39,5 +40,6 @@ try {
   await rm(route, { recursive: true, force: true });
   // Next dev retains generated route validators after a temporary route is removed.
   await rm(resolve(".next/dev/types"), { recursive: true, force: true });
+  await writeFile(resolve("next-env.d.ts"), nextEnvBefore);
   if (started) docker("down", "--volumes", "--remove-orphans");
 }
