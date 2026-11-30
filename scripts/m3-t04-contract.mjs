@@ -30,7 +30,7 @@ try {
   const migration = JSON.parse(execFileSync(process.execPath, ["scripts/m2-migrate.mjs"],
     { cwd: root, env: { ...env, DATABASE_MODE: "local", DATABASE_URL: databaseUrl,
       DATABASE_EXPECTED_NAME: "bride_local" }, encoding: "utf8" }));
-  assert.deepEqual(migration.migrations, ["0001", "0002", "0003", "0004", "0005"]);
+  assert.deepEqual(migration.migrations, ["0001", "0002", "0003", "0004", "0005", "0006"]);
   const client = new pg.Client({ connectionString: databaseUrl }); await client.connect();
   try {
     const schema = (await client.query(`SELECT c.conrelid::regclass::text AS source, c.conname,
@@ -90,7 +90,7 @@ try {
     await client.query(`UPDATE public.booking SET wedding_date='2027-02-15', wedding_location='Bandung', updated_at=now()
       WHERE id=$1`, [first.id]);
     assert.equal(ok(await createBooking(client, actor("customer-1", request))).id, first.id);
-    await client.query(`UPDATE public.master_package SET name='Changed',description='Changed',base_price=2000000 WHERE id=$1`, [packageId]);
+    await client.query(`UPDATE public.master_package SET name='Changed',description='Changed',base_price=2000000,signature_care=true WHERE id=$1`, [packageId]);
     await client.query(`UPDATE public.catalogue SET name='Changed item' WHERE id=$1`, [itemId]);
     await client.query(`UPDATE public.promotion SET title='Changed',discount_value=20 WHERE id=$1`, [promotedId]);
     const afterEdit = ok(await readOwnBooking(client, actor("customer-1", { bookingId: first.id })));

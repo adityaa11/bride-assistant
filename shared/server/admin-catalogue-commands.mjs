@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 const tables = {
   item: { name: "catalogue", fields: ["catalogue_type_id", "name", "description", "active"] },
   bundle: { name: "bundle", fields: ["name", "description", "active"] },
-  package: { name: "master_package", fields: ["name", "description", "duration_minutes", "base_price", "published", "active"] },
+  package: { name: "master_package", fields: ["name", "description", "duration_minutes", "base_price", "published", "active", "signature_care"] },
   promotion: { name: "promotion", fields: ["title", "description", "discount_type", "discount_value", "starts_on", "ends_on", "published", "active"] },
 };
 const links = {

@@ -43,6 +43,7 @@ CREATE TABLE public.master_package (
   base_price numeric(14, 2) NOT NULL CHECK (base_price >= 0),
   published boolean NOT NULL DEFAULT false,
   active boolean NOT NULL DEFAULT true,
+  signature_care boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );

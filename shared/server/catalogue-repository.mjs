@@ -39,7 +39,7 @@ export async function listPublishedPackages(client, decision) {
 // Public read projection. The caller validates the request time; no session or
 // admin-shaped decision is needed to inspect published package facts.
 export async function readPublicPackages(client, createdAt) {
-  const packages = await query(client, `SELECT id, name, description, duration_minutes, base_price
+  const packages = await query(client, `SELECT id, name, description, duration_minutes, base_price, signature_care
     FROM public.master_package WHERE published AND active ORDER BY name, id`);
   if (!packages.ok) return packages;
   const result = [];

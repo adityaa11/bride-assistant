@@ -17,7 +17,7 @@ const docker = (...args) => execFileSync("docker", ["compose", "-p", project, "-
   { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const item = (type, name) => ({ catalogue_type_id: type, name, description: "", active: true });
 const bundle = (name, catalogueIds) => ({ name, description: "", active: true, catalogueIds });
-const pkg = (name, catalogueIds, bundleIds = []) => ({ name, description: "", active: true, published: false,
+const pkg = (name, catalogueIds, bundleIds = []) => ({ name, description: "", active: true, published: false, signature_care: false,
   duration_minutes: 180, base_price: "1000000.00", catalogueIds, bundleIds });
 const promo = (title, packageIds, starts_on, ends_on) => ({ title, description: "", active: true, published: true,
   discount_type: "percentage", discount_value: "10", starts_on, ends_on, packageIds });
@@ -32,7 +32,7 @@ try {
   const url = `postgresql://bride_local:${password}@127.0.0.1:${port}/bride_local`;
   const migrated = JSON.parse(execFileSync(process.execPath, ["scripts/m2-migrate.mjs"], { encoding: "utf8",
     env: { ...env, DATABASE_MODE: "local", DATABASE_URL: url, DATABASE_EXPECTED_NAME: "bride_local" } }));
-  assert.deepEqual(migrated.migrations, ["0001", "0002", "0003", "0004"]);
+  assert.deepEqual(migrated.migrations, ["0001", "0002", "0003", "0004", "0005", "0006"]);
   const a = new pg.Client({ connectionString: url }); const b = new pg.Client({ connectionString: url });
   await a.connect(); await b.connect();
   try {

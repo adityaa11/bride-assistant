@@ -7,7 +7,7 @@ import { adminCatalogueCommand } from "./server/admin-catalogue-actions";
 import styles from "./admin-catalogue-live.module.css";
 
 type Entity = "item" | "bundle" | "package" | "promotion";
-type Row = Record<string, unknown> & { id: string; name?: string; title?: string; active: boolean; published?: boolean;
+type Row = Record<string, unknown> & { id: string; name?: string; title?: string; active: boolean; published?: boolean; signature_care?: boolean;
   catalogueIds?: string[]; bundleIds?: string[]; packageIds?: string[] };
 type Data = { types: Record<string, unknown>[]; items: Record<string, unknown>[]; bundles: Record<string, unknown>[];
   packages: Record<string, unknown>[]; promotions: Record<string, unknown>[] };
@@ -22,7 +22,7 @@ function valuesFor(entity: Entity, form: FormData) {
   if (entity === "item") return { ...common, catalogue_type_id: Number(field(form, "catalogue_type_id")), name: field(form, "name") };
   if (entity === "bundle") return { ...common, name: field(form, "name"), catalogueIds: selected(form, "catalogueIds") };
   if (entity === "package") return { ...common, name: field(form, "name"), duration_minutes: Number(field(form, "duration_minutes")),
-    base_price: field(form, "base_price"), published: form.has("published"), catalogueIds: selected(form, "catalogueIds"), bundleIds: selected(form, "bundleIds") };
+    base_price: field(form, "base_price"), published: form.has("published"), signature_care: form.has("signature_care"), catalogueIds: selected(form, "catalogueIds"), bundleIds: selected(form, "bundleIds") };
   return { ...common, title: field(form, "title"), discount_type: field(form, "discount_type"),
     discount_value: field(form, "discount_value"), starts_on: field(form, "starts_on"), ends_on: field(form, "ends_on"),
     published: form.has("published"), packageIds: selected(form, "packageIds") };
@@ -50,7 +50,8 @@ function EditorFields({ editor, data }: { editor: Editor; data: Data }) {
       <Selection title="Bundle dalam paket" name="bundleIds" rows={data.bundles as Row[]} checked={row?.bundleIds ?? []} /></>}
     {entity === "promotion" && <Selection title="Paket yang mendapat promo" name="packageIds" rows={data.packages as Row[]} checked={row?.packageIds ?? []} />}
     <div className={styles.checks}><label><input type="checkbox" name="active" defaultChecked={row?.active ?? true} /> Aktif</label>
-      {(entity === "package" || entity === "promotion") && <label><input type="checkbox" name="published" defaultChecked={row?.published ?? false} /> Published</label>}</div>
+      {(entity === "package" || entity === "promotion") && <label><input type="checkbox" name="published" defaultChecked={row?.published ?? false} /> Published</label>}
+      {entity === "package" && <label><input type="checkbox" name="signature_care" defaultChecked={row?.signature_care ?? false} /> Signature Care</label>}</div>
   </>;
 }
 

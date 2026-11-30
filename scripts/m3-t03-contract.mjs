@@ -27,7 +27,7 @@ try {
   const url = `postgresql://bride_local:${password}@127.0.0.1:${dbPort}/bride_local`;
   const dbEnv = { ...env, DATABASE_MODE: "local", DATABASE_URL: url, DATABASE_EXPECTED_NAME: "bride_local" };
   const migrated = JSON.parse(execFileSync(process.execPath, ["scripts/m2-migrate.mjs"], { encoding: "utf8", env: dbEnv }));
-  assert.deepEqual(migrated.migrations, ["0001", "0002", "0003", "0004"]);
+  assert.deepEqual(migrated.migrations, ["0001", "0002", "0003", "0004", "0005", "0006"]);
   const client = new pg.Client({ connectionString: url }); await client.connect();
   try {
     const empty = await readPublicPackages(client, now.toISOString());
@@ -88,7 +88,8 @@ try {
     await wait(base + "/api/public/packages", server);
     const api = await (await get(base, "/api/public/packages")).json();
     assert.equal(api.packages.length, 1);
-    assert.deepEqual(Object.keys(api.packages[0]).sort(), ["basePrice","description","durationMinutes","id","items","name","offer"].sort());
+    assert.deepEqual(Object.keys(api.packages[0]).sort(), ["basePrice","description","durationMinutes","id","items","name","offer","signatureCare"].sort());
+    assert.equal(api.packages[0].signatureCare, false);
     assert.equal(api.packages[0].offer.title, "Valid offer");
     assert.equal(api.packages[0].basePrice, 1000000);
     const publicHtml = await (await get(base, "/")).text();

@@ -13,7 +13,7 @@ const ids = z.array(uuid).max(100).refine((values) => new Set(values).size === v
 const item = z.object({ catalogue_type_id: z.number().int().positive(), name: text, description, active: z.boolean() }).strict();
 const bundle = z.object({ name: text, description, active: z.boolean(), catalogueIds: ids.min(1) }).strict();
 const pkg = z.object({ name: text, description, duration_minutes: z.number().int().positive().max(1440),
-  base_price: z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/), published: z.boolean(), active: z.boolean(),
+  base_price: z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/), published: z.boolean(), active: z.boolean(), signature_care: z.boolean(),
   catalogueIds: ids, bundleIds: ids }).strict().refine((value) => value.catalogueIds.length + value.bundleIds.length > 0);
 const promotion = z.object({ title: text, description, discount_type: z.enum(["percentage", "rupiah"]),
   discount_value: z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/).refine((value) => Number(value) > 0),

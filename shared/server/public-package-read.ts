@@ -18,6 +18,7 @@ export type PublicPackageDetail = {
   description: string;
   durationMinutes: number;
   basePrice: number;
+  signatureCare: boolean;
   items: { id: string; name: string; type: "service" | "action" }[];
   offer: PublicOffer | null;
 };
@@ -40,7 +41,7 @@ export async function loadPublicPackages(now = new Date()): Promise<
       const offer = row.promotion as DbRow | null;
       return {
         id: string(row, "id"), name: string(row, "name"), description: string(row, "description"),
-        durationMinutes: number(row, "duration_minutes"), basePrice: number(row, "base_price"),
+        durationMinutes: number(row, "duration_minutes"), basePrice: number(row, "base_price"), signatureCare: row.signature_care === true,
         items: (row.items as DbRow[]).map((item) => ({ id: string(item, "id"),
           name: string(item, "name"), type: string(item, "type_code") as "service" | "action" })),
         offer: offer ? { id: string(offer, "id"), title: string(offer, "title"),
