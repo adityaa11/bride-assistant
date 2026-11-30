@@ -3,6 +3,7 @@
 import { getScenario, type ScenarioId } from "@/shared/scenarios/adapter";
 import type { CustomerBookingRecord } from "@/shared/scenarios/contracts";
 import type { PublicPackageDetail } from "./server/public-package-read";
+import { PublishedPackageCard } from "./published-package-card";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -211,16 +212,23 @@ export function CustomerHome({
           {packagesError ? <p className={styles.collectionState} role="alert">Paket belum dapat dimuat. Coba muat ulang halaman.</p>
             : packages.length === 0 ? <p className={styles.collectionState} role="status">Belum ada paket yang dipublikasikan. Booking belum dapat dimulai.</p>
             : <div className={styles.packages} data-count={packages.length}>
-              {packages.map((pkg, index) => <Package
-                key={pkg.id}
-                featured={Boolean(scenarioId) && index === 1}
-                number={`${String(index + 1).padStart(2, "0")}.`}
-                note={`${pkg.durationMinutes % 60 === 0 ? pkg.durationMinutes / 60 : pkg.durationMinutes} ${pkg.durationMinutes % 60 === 0 ? "JAM" : "MENIT"} PENDAMPINGAN`}
-                title={pkg.name}
-                details={pkg.description}
-                packageId={pkg.id}
-                live={!scenarioId}
-              />)}
+              {scenarioId
+                ? fixturePackages.map((pkg, index) => <Package
+                    key={pkg.id}
+                    featured={index === 1}
+                    number={`${String(index + 1).padStart(2, "0")}.`}
+                    note={`${pkg.durationMinutes % 60 === 0 ? pkg.durationMinutes / 60 : pkg.durationMinutes} ${pkg.durationMinutes % 60 === 0 ? "JAM" : "MENIT"} PENDAMPINGAN`}
+                    title={pkg.name}
+                    details={pkg.description}
+                    packageId={pkg.id}
+                  />)
+                : (livePackages ?? []).map((pkg, index) => <PublishedPackageCard
+                    key={pkg.id}
+                    package={pkg}
+                    variant="customer"
+                    position={index + 1}
+                    selectionAction={<Link href={`/booking?packageId=${encodeURIComponent(pkg.id)}`}>Pilih Paket <Arrow /></Link>}
+                  />)}
             </div>}
         </section>
         <section
@@ -562,7 +570,6 @@ function Package({
   packageId,
   title,
   details,
-  live = false,
 }: Readonly<{
   featured?: boolean;
   note: string;
@@ -570,9 +577,7 @@ function Package({
   packageId: string;
   title: string;
   details: string;
-  live?: boolean;
 }>) {
-  const bookingHref = `/booking?packageId=${encodeURIComponent(packageId)}`;
   return (
     <article className={`${styles.package} ${featured ? styles.featured : ""}`}>
       {featured && <div className={styles.ribbon}>SIGNATURE CARE</div>}
@@ -583,9 +588,8 @@ function Package({
       <h3>{title}</h3>
       <p>{details}</p>
       <div className={styles.packageAction}>
-        {live ? <Link className={styles.packageSelect} href={bookingHref}>Pilih Paket <Arrow /></Link>
-          : <button data-package={packageId} type="button">Pilih Paket <Arrow /></button>}
-        {live ? <Link href={bookingHref}>Detail Paket</Link> : <a href="#packages">Detail Paket</a>}
+        <button data-package={packageId} type="button">Pilih Paket <Arrow /></button>
+        <a href="#packages">Detail Paket</a>
       </div>
     </article>
   );

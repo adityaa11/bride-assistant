@@ -580,6 +580,15 @@
   gap: 20px;
   margin-top: 48px;
 }
+.livePackageGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr));
+  gap: 20px;
+  margin-top: 48px;
+}
+.livePackageGrid > article {
+  max-width: 420px;
+}
 .promotionShowcase {
   margin-top: 36px;
 }

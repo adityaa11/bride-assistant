@@ -1,5 +1,6 @@
 .card { position:relative; display:flex; flex-direction:column; min-width:0; width:100%; padding:2rem 1.75rem; border:1px solid var(--border); background:var(--surface); color:var(--text); overflow-wrap:anywhere; }
 .card.accent { background:#855056; border-color:#855056; color:#fffaf7; }
+.card.accent p { color:inherit; }
 .public.accent { background:#8c5053; border-color:#8c5053; }
 .badge { position:absolute; top:0; right:0; padding:.4rem .75rem; background:#f6ded9; color:#673a40; font-size:.7rem; font-weight:800; letter-spacing:.08em; }
 .topline { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding-top:1rem; }
@@ -24,6 +25,7 @@
 .actions button { min-height:2.75rem; padding:.4rem .5rem; border:0; background:transparent; color:inherit; font-size:.85rem; font-weight:700; text-decoration:underline; text-underline-offset:.2rem; }
 .selection { min-width:0; }
 .selection a { display:inline-flex; align-items:center; justify-content:center; min-height:2.75rem; padding:.6rem .85rem; border:1px solid currentColor; color:inherit; font-size:.8rem; font-weight:700; text-decoration:none; }
+.selection svg { width:1rem; height:1rem; flex:none; }
 .selection a:hover,.actions button:hover { background:rgb(128 74 80 / 10%); }
 .accent .selection a:hover,.accent .actions button:hover { background:rgb(255 255 255 / 14%); }
 .customer { border-radius:var(--radius-panel); }
