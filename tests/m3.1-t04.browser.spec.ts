@@ -38,14 +38,28 @@ test("published cards preserve flag, parity, disclosure, reflow and independent 
     await cards.nth(1).getByRole("button", { name: "Tutup Detail" }).click();
     await expect(cards.nth(1).getByRole("button", { name: "Detail Paket" })).toHaveAttribute("aria-expanded", "false");
   }
+  await page.getByRole("heading", { name: "public" }).click();
+  await page.screenshot({ path: join(process.env.M31_T04_EVIDENCE!, "odd-badges.png"), fullPage: true });
   await page.getByRole("button", { name: "Ubah Urutan" }).click();
   await expect(publicCards.first()).toHaveAttribute("data-package-id", "empty");
+  await expect(publicCards.nth(1)).toHaveAttribute("data-package-id", "long");
   await expect(publicCards.first().getByText("SIGNATURE CARE")).toHaveCount(0);
   await expect(publicCards.nth(1).getByText("SIGNATURE CARE")).toBeVisible();
   await publicCards.nth(1).getByRole("button", { name: "Detail Paket" }).click();
   await expect(publicCards.nth(1).getByText("Layanan panjang 12", { exact: false })).toBeVisible();
   await expect(publicCards.nth(1).getByText("Penawaran spesial")).toBeVisible();
-  await page.screenshot({ path: join(process.env.M31_T04_EVIDENCE!, "desktop.png"), fullPage: true });
+  await page.screenshot({ path: join(process.env.M31_T04_EVIDENCE!, "reordered-even-badges.png"), fullPage: true });
+  await publicCards.nth(1).getByRole("button", { name: "Tutup Detail" }).click();
+  await page.getByRole("button", { name: "Semua Signature Care" }).click();
+  for (const cards of [publicCards, customerCards]) {
+    for (let index = 0; index < 4; index++) {
+      await expect(cards.nth(index).getByText("SIGNATURE CARE")).toBeVisible();
+    }
+    expect(await cards.nth(0).evaluate((el) => getComputedStyle(el).backgroundColor))
+      .not.toBe(await cards.nth(1).evaluate((el) => getComputedStyle(el).backgroundColor));
+  }
+  await page.getByRole("heading", { name: "public" }).click();
+  await page.screenshot({ path: join(process.env.M31_T04_EVIDENCE!, "all-badged.png"), fullPage: true });
   await page.setViewportSize({ width: 640, height: 700 });
   await page.evaluate(() => { document.documentElement.style.zoom = "2"; });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

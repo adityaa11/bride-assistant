@@ -21,9 +21,12 @@ const examples: PublicPackageDetail[] = [
 
 export default function PackageCardHarness() {
   const [reversed, setReversed] = useState(false);
-  const packages = reversed ? [...examples].reverse() : examples;
+  const [allFlagged, setAllFlagged] = useState(false);
+  const packages = (reversed ? [...examples].reverse() : examples).map((pkg) =>
+    allFlagged ? { ...pkg, signatureCare: true } : pkg);
   return <main style={{ padding: "1rem" }}>
     <button type="button" onClick={() => setReversed((value) => !value)}>Ubah Urutan</button>
+    <button type="button" onClick={() => setAllFlagged((value) => !value)}>Semua Signature Care</button>
     {(["public", "customer"] as const).map((variant) => <section key={variant} aria-label={`${variant} cards`}>
       <h1>{variant}</h1>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,16rem),1fr))", gap: "1rem" }}>
