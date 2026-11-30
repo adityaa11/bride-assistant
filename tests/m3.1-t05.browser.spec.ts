@@ -65,6 +65,7 @@ test("live public and customer cards use published facts, flag, parity and booki
   test.setTimeout(240_000);
   await page.goto("/");
   await expect(page.locator("#products")).toContainText("Belum ada paket yang dipublikasikan");
+  await page.screenshot({ path: join(output, "public-empty.png"), fullPage: true });
   const customer = await browser.newContext();
   try {
     const signup = await customer.request.post(`${base}/api/auth/sign-up/email`, { data: {
@@ -74,6 +75,7 @@ test("live public and customer cards use published facts, flag, parity and booki
     const publicPage = await customer.newPage();
     await customerPage.goto("/beranda");
     await expect(customerPage.locator("#packages")).toContainText("Belum ada paket yang dipublikasikan");
+    await customerPage.screenshot({ path: join(output, "customer-empty.png"), fullPage: true });
     const ids = await withDatabase(async (db) => {
       const serviceIds = [];
       for (let index = 0; index < 12; index++) {
@@ -121,6 +123,7 @@ test("live public and customer cards use published facts, flag, parity and booki
       await expect(list.nth(0).getByText("SIGNATURE CARE")).toBeVisible();
       await expect(list.nth(1)).toHaveAttribute("data-package-id", ids[2]);
       await expect(list.nth(1).getByText("SIGNATURE CARE")).toHaveCount(0);
+      await routePage.screenshot({ path: join(output, `${route === "/" ? "public" : "customer"}-toggled.png`), fullPage: true });
     }
     for (const count of [3, 2, 1, 0]) {
       await withDatabase(async (db) => { await db.query("UPDATE public.master_package SET published=false WHERE id=$1", [ids[count]]); });
