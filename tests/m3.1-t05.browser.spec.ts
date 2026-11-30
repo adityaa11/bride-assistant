@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { withDatabase } from "../shared/server/database.mjs";
 
@@ -98,6 +99,10 @@ test("live public and customer cards use published facts, flag, parity and booki
   test.setTimeout(240_000);
   await page.goto("/");
   await expect(page.locator("#products")).toContainText("Belum ada paket yang dipublikasikan");
+  await expect(page.locator("#booking [role=status]")).toContainText("Pilihan booking belum tersedia");
+  await expect(page.locator("#booking")).not.toContainText("Paket pilihan");
+  await writeFile(join(output, "booking-empty-ax.txt"), await page.locator("#booking").ariaSnapshot());
+  await page.locator("#booking").screenshot({ path: join(output, "booking-empty-desktop.png") });
   await page.screenshot({ path: join(output, "public-empty.png"), fullPage: true });
   const customer = await browser.newContext();
   try {
@@ -134,6 +139,34 @@ test("live public and customer cards use published facts, flag, parity and booki
     await page.goto("/");
     await expect(cards(page)).toHaveCount(4);
     await expect(cards(page).nth(2).getByRole("link", { name: /PILIH PAKET/i })).toHaveAttribute("href", `/booking?packageId=${ids[2]}`);
+    const booking = page.locator("#booking");
+    await expect(booking).toContainText("Tanggal dipilih setelah masuk ke halaman booking");
+    await expect(booking).not.toContainText("pengajuan booking akan hadir");
+    await expect(booking).not.toContainText("Belum ada paket dipilih");
+    await expect(booking.getByRole("link", { name: /LIHAT PAKET/i })).toHaveAttribute("href", "#products");
+    await expect(booking.getByRole("link", { name: /DAFTAR AKUN/i })).toHaveAttribute("href", "/daftar");
+    await expect(booking.getByRole("link", { name: /MASUK AKUN/i })).toHaveAttribute("href", "/masuk");
+    await writeFile(join(output, "booking-published-ax.txt"), await booking.ariaSnapshot());
+    for (const link of await booking.getByRole("link").all()) {
+      await link.focus();
+      await expect(link).toBeFocused();
+      expect(await link.evaluate((node) => getComputedStyle(node).outlineStyle)).not.toBe("none");
+    }
+    await booking.screenshot({ path: join(output, "booking-keyboard-focus.png") });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await booking.screenshot({ path: join(output, "booking-desktop.png") });
+    await page.setViewportSize({ width: 390, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.screenshot({ path: join(output, "booking-mobile.png"), fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 960 });
+    await booking.getByRole("link", { name: /LIHAT PAKET/i }).click();
+    await expect(page).toHaveURL(/\/#products$/);
+    await expect(page.locator("#products article[data-package-id]")).toHaveCount(4);
+    await booking.getByRole("link", { name: /DAFTAR AKUN/i }).click();
+    await expect(page).toHaveURL(/\/daftar$/);
+    await page.goto("/");
+    await page.locator("#booking").getByRole("link", { name: /MASUK AKUN/i }).click();
+    await expect(page).toHaveURL(/\/masuk$/);
     await checkRoute(publicPage, "/", ids, "public");
     await checkRoute(customerPage, "/beranda", ids, "customer");
     await withDatabase(async (db) => { await db.query("UPDATE public.master_package SET name='Z Care' WHERE id=$1", [ids[0]]); });
@@ -171,11 +204,20 @@ test("live public and customer cards use published facts, flag, parity and booki
       }
     }
     await expect(page.locator("#products")).toContainText("Belum ada paket yang dipublikasikan");
+    await expect(page.locator("#booking [role=status]")).toContainText("Pilihan booking belum tersedia");
+    await page.locator("#booking").screenshot({ path: join(output, "booking-empty-after-publication.png") });
     await expect(customerPage.locator("#packages")).toContainText("Belum ada paket yang dipublikasikan");
     // Break only the package read in this disposable database; auth must remain available for /beranda.
     await withDatabase(async (db) => { await db.query("ALTER TABLE public.master_package RENAME TO master_package_test_unavailable"); });
     await page.goto("/"); await customerPage.goto("/beranda");
     await expect(page.locator("#products")).toContainText("Paket belum dapat dimuat");
+    await expect(page.locator("#booking [role=alert]")).toContainText("Pilihan paket belum dapat dimuat");
+    await expect(page.locator("#booking")).not.toContainText("Pilihan booking belum tersedia saat ini");
+    await writeFile(join(output, "booking-error-ax.txt"), await page.locator("#booking").ariaSnapshot());
+    await page.locator("#booking").screenshot({ path: join(output, "booking-error-desktop.png") });
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.screenshot({ path: join(output, "booking-error-mobile.png"), fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 960 });
     await expect(customerPage.locator("#packages")).toContainText("Paket belum dapat dimuat");
     await page.screenshot({ path: join(output, "public-error.png"), fullPage: true });
     await customerPage.screenshot({ path: join(output, "customer-error.png"), fullPage: true });

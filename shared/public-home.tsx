@@ -33,7 +33,7 @@ export function PublicHome({ scenarioId, livePackages, liveError = false }: Read
         <EventsSection items={readModel.publishedContent} />
         <PackagesSection packages={readModel.packages} promotions={readModel.promotions} state={scenario?.state ?? { kind: "success", message: "", nextReviewAction: "" }} livePackages={liveError ? [] : livePackages} liveError={liveError} />
         <JourneySection />
-        <BookingSection provenance={scenario?.provenance.label ?? "Pilihan paket tersedia; pengajuan booking akan hadir setelah aktivasi alur berikutnya."} />
+        <BookingSection provenance={scenario?.provenance.label} livePackages={livePackages} liveError={liveError} />
         <FaqSection />
       </main>
       <PublicFooter />
