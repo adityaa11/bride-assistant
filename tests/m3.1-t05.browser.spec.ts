@@ -165,6 +165,10 @@ test("live public and customer cards use published facts, flag, parity and booki
       await page.goto("/"); await customerPage.goto("/beranda");
       await expect(cards(page)).toHaveCount(count);
       await expect(cards(customerPage)).toHaveCount(count);
+      if (count === 1) {
+        await page.screenshot({ path: join(output, "public-one.png"), fullPage: true });
+        await customerPage.screenshot({ path: join(output, "customer-one.png"), fullPage: true });
+      }
     }
     await expect(page.locator("#products")).toContainText("Belum ada paket yang dipublikasikan");
     await expect(customerPage.locator("#packages")).toContainText("Belum ada paket yang dipublikasikan");
