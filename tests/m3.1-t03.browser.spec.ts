@@ -27,19 +27,27 @@ test("Signature Care create, edit, replay, public projection and command boundar
   await expect(page.getByRole("heading", { name: "Care service" })).toBeVisible();
   await page.goto("/admin/packages");
   await page.getByRole("button", { name: "New Master Package" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(await page.getByLabel("Nama", { exact: true }).evaluate((input: HTMLInputElement) => input.validity.valueMissing)).toBe(true);
   await page.getByLabel("Nama", { exact: true }).fill("Care package");
   await page.getByLabel("Care service").check();
   await page.getByLabel("Harga dasar (Rp)").fill("1000000");
   await expect(page.getByLabel("Signature Care")).not.toBeChecked();
   await page.getByLabel("Published").check();
   let captured: { body: string; headers: Record<string, string> } | undefined;
+  let releaseSave!: () => void;
+  const pendingSave = new Promise<void>((done) => { releaseSave = done; });
   await page.route("**/admin/packages", async (route) => {
-    if (route.request().headers()["next-action"] && !captured) captured = {
-      body: route.request().postData() ?? "", headers: route.request().headers(),
-    };
+    if (route.request().headers()["next-action"] && !captured) {
+      captured = { body: route.request().postData() ?? "", headers: route.request().headers() };
+      await pendingSave;
+    }
     await route.continue();
   });
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Menyimpan…" })).toBeDisabled();
+  await page.screenshot({ path: `${process.env.M31_T03_EVIDENCE}/admin-pending.png`, fullPage: true });
+  releaseSave();
   await expect(page.getByRole("heading", { name: "Care package" })).toBeVisible();
   const packageRow = await db<{ id: string; signature_care: boolean; base_price: string }>(async (client) =>
     (await client.query("SELECT id, signature_care, base_price FROM public.master_package WHERE name='Care package'")).rows[0]);
@@ -69,6 +77,10 @@ test("Signature Care create, edit, replay, public projection and command boundar
   await card.getByRole("button", { name: "Edit" }).click();
   await expect(page.getByLabel("Signature Care")).toBeChecked();
   await page.screenshot({ path: `${process.env.M31_T03_EVIDENCE}/admin-checked.png`, fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: `${process.env.M31_T03_EVIDENCE}/admin-checked-mobile.png`, fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 960 });
   await page.getByRole("button", { name: "Cancel" }).click();
   expect(await db<{ signature_care: boolean }>(async (client) =>
     (await client.query("SELECT signature_care FROM public.master_package WHERE id=$1", [packageRow.id])).rows[0])).toEqual({ signature_care: true });
