@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { PublicPackageDetail } from "./server/public-package-read";
 import { LiveAvailabilityCalendar } from "./live-availability-calendar";
 import styles from "./customer-booking.module.css";
@@ -13,6 +13,14 @@ const initial: FormValue = { customerName: "", whatsapp: "", email: "", weddingD
 const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 const longDate = (value: string) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" })
   .format(new Date(`${value}T00:00:00`));
+const whatsappHint = "Gunakan nomor WhatsApp Indonesia seperti 081234567890 atau +628123456789.";
+function normalizeWhatsapp(value: string) {
+  const compact = value.replace(/[\s().-]/g, "");
+  if (/^0\d+$/.test(compact)) return `+62${compact.slice(1)}`;
+  if (/^8\d+$/.test(compact)) return `+62${compact}`;
+  if (/^62\d+$/.test(compact)) return `+${compact}`;
+  return compact;
+}
 
 export function PreparedBookingForm({ packages, selectedId, prepared }: {
   packages: readonly PublicPackageDetail[]; selectedId?: string; prepared: boolean;
@@ -22,6 +30,8 @@ export function PreparedBookingForm({ packages, selectedId, prepared }: {
   const [form, setForm] = useState(initial);
   const [state, setState] = useState<"idle" | "loading" | "error" | "success">("idle");
   const [message, setMessage] = useState("");
+  const [whatsappError, setWhatsappError] = useState("");
+  const whatsappRef = useRef<HTMLInputElement>(null);
   const [bookingId, setBookingId] = useState("");
   const [availabilityRevision, setAvailabilityRevision] = useState(0);
   const selectedPackage = packages.find((pkg) => pkg.id === packageId);
@@ -29,15 +39,25 @@ export function PreparedBookingForm({ packages, selectedId, prepared }: {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!prepared || !selectedPackage || !form.weddingDate) return;
+    const whatsapp = normalizeWhatsapp(form.whatsapp);
+    if (!/^\+[1-9]\d{7,14}$/.test(whatsapp)) {
+      setWhatsappError(whatsappHint); setState("error"); setMessage("");
+      whatsappRef.current?.focus();
+      return;
+    }
+    setWhatsappError("");
     setState("loading"); setMessage("Mengirim pengajuan…");
     try {
       const response = await fetch("/api/customer/bookings", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, note: form.note || null, packageId: selectedPackage.id, submissionKey }) });
+        body: JSON.stringify({ ...form, whatsapp, note: form.note || null, packageId: selectedPackage.id, submissionKey }) });
       const result = await response.json();
       if (!response.ok) {
+        const invalidWhatsapp = result.error === "INVALID_INPUT" && Array.isArray(result.fields) && result.fields.includes("whatsapp");
+        setWhatsappError(invalidWhatsapp ? whatsappHint : "");
         setState("error"); setMessage(result.error === "CONFLICT" ? "Kunci pengajuan ini sudah dipakai untuk data berbeda. Periksa data atau mulai pengajuan baru." :
-          result.error === "INVALID_INPUT" ? "Periksa kembali nama, kontak, tanggal, waktu, dan lokasi." :
+          result.error === "INVALID_INPUT" ? invalidWhatsapp ? "" : "Periksa kembali nama, kontak, tanggal, waktu, dan lokasi." :
           result.error === "NOT_FOUND" ? "Paket ini tidak tersedia lagi. Pilih paket lain." : "Tanggal tidak tersedia atau pengajuan belum dapat diproses. Pilih tanggal lain atau coba lagi.");
+        if (invalidWhatsapp) whatsappRef.current?.focus();
         if (result.error === "CONFLICT") setAvailabilityRevision((value) => value + 1);
         return;
       }
@@ -90,7 +110,7 @@ export function PreparedBookingForm({ packages, selectedId, prepared }: {
         </div>}
         <div className={styles.two}>
           <label>Nama Lengkap *<input name="customerName" autoComplete="name" placeholder="Nama lengkap" value={form.customerName} maxLength={120} required onChange={(event) => setForm((current) => ({ ...current, customerName: event.target.value }))} /></label>
-          <label>WhatsApp *<input name="whatsapp" type="tel" autoComplete="tel" inputMode="tel" placeholder="+628xxxxxxxxxx" value={form.whatsapp} required onChange={(event) => setForm((current) => ({ ...current, whatsapp: event.target.value }))} /></label>
+          <label>WhatsApp *<input ref={whatsappRef} name="whatsapp" type="tel" autoComplete="tel" inputMode="tel" placeholder="081234567890 atau +628123456789" value={form.whatsapp} required aria-invalid={!!whatsappError} aria-describedby="whatsapp-help" onChange={(event) => { setForm((current) => ({ ...current, whatsapp: event.target.value })); setWhatsappError(""); }} /><span id="whatsapp-help" className={whatsappError ? styles.fieldError : styles.fieldHint}>{whatsappError || "Nomor 08 akan disimpan dalam format +62."}</span></label>
         </div>
         <label>Email *<input name="email" type="email" autoComplete="email" placeholder="nama@email.com" value={form.email} maxLength={254} required onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} /></label>
         <div className={styles.two}>

@@ -367,6 +367,12 @@
   font-weight: 400;
   line-height: 1.5;
 }
+.fieldError {
+  color: #a04848;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+}
 .summary {
   display: grid;
   gap: 8px;
@@ -464,6 +470,24 @@
   color: #6b575c;
   font-size: 13px;
   line-height: 1.65;
+}
+.success .submit {
+  min-height: 52px;
+  padding: 14px 24px;
+  background: #804a50;
+  color: #fffaf7;
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 750;
+  box-shadow: 0 5px 14px rgb(85 43 49 / 14%);
+}
+.success .submit:hover {
+  background: #673a40;
+  color: #fff;
+}
+.success .submit:focus-visible {
+  outline: 3px solid #a85f59;
+  outline-offset: 3px;
 }
 @media (max-width: 1000px) {
   .grid {

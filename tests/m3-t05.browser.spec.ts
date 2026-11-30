@@ -7,13 +7,18 @@ const base = process.env.M1_T08_BASE_URL!;
 const output = process.env.M3_T05_EVIDENCE!;
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const offset = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const luminance = (rgb: string) => {
+  const channels = rgb.match(/\d+/g)!.slice(0, 3).map((part) => Number(part) / 255);
+  return channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+};
 const input = (packageId: string, submissionKey = randomUUID()) => ({ submissionKey, packageId,
   customerName: "Ayu Kirana", whatsapp: "+628123456789", email: "ayu@example.test", weddingDate: "2027-02-14",
   weddingStartTime: "10:30", weddingLocation: "Jakarta", note: "Garden" });
 
 test("prepared customer route: promotion, retry, privacy, empty state and UI", async ({ browser, request }) => {
   test.setTimeout(180_000);
-  const observations: Record<string, unknown> = { migrations: ["0001", "0002", "0003", "0004", "0005"] };
+  const observations: Record<string, unknown> = { migrations: ["0001", "0002", "0003", "0004", "0005", "0006"] };
   const anonymous = await request.get(`${base}/api/customer/bookings`);
   expect(anonymous.status()).toBe(401);
   const anonymousPost = await request.post(`${base}/api/customer/bookings`, { data: input(randomUUID()) });
@@ -99,21 +104,54 @@ test("prepared customer route: promotion, retry, privacy, empty state and UI", a
     await ownerPage.screenshot({ path: `${output}/form-mobile.png`, fullPage: true });
     expect(await ownerPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await ownerPage.setViewportSize({ width: 1280, height: 800 });
+    await expect(ownerPage.getByRole("button", { name: "Ajukan Booking" })).toBeDisabled();
     for (let step = 0; step < 4; step++) await ownerPage.getByRole("button", { name: "Bulan berikutnya" }).click();
     await ownerPage.getByRole("button", { name: "2027-03-14, tersedia" }).click();
     await expect(ownerPage.getByLabel("Tanggal wedding")).toHaveValue("14 Maret 2027");
     await ownerPage.getByLabel(/Nama lengkap/i).fill("Rani");
-    await ownerPage.getByLabel("WhatsApp").fill("+628123456789");
+    await ownerPage.getByLabel("WhatsApp").fill("1234567890");
     await ownerPage.getByLabel("Email").fill("rani@example.test");
     await ownerPage.getByLabel("Waktu mulai").fill("10:30");
     await ownerPage.getByLabel("Lokasi wedding").fill("Jakarta");
+    const bookingPosts: string[] = [];
+    ownerPage.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/customer/bookings") {
+        bookingPosts.push(request.postDataJSON().whatsapp);
+      }
+    });
     await ownerPage.getByRole("button", { name: "Ajukan Booking" }).focus();
     await expect(ownerPage.getByRole("button", { name: "Ajukan Booking" })).toBeFocused();
-    await withDatabase((db) => db.query("UPDATE public.master_package SET published=false WHERE id=$1", [packageId]));
     await ownerPage.getByRole("button", { name: "Ajukan Booking" }).click();
-    await expect(ownerPage.getByRole("alert").filter({ hasText: "Paket ini tidak tersedia" })).toBeVisible();
+    await expect(ownerPage.getByLabel("WhatsApp")).toBeFocused();
+    await expect(ownerPage.getByLabel("WhatsApp")).toHaveAttribute("aria-invalid", "true");
+    await expect(ownerPage.getByLabel("WhatsApp")).toHaveAttribute("aria-describedby", "whatsapp-help");
+    await expect(ownerPage.getByText("Gunakan nomor WhatsApp Indonesia seperti 081234567890 atau +628123456789.").first()).toBeVisible();
+    expect(bookingPosts).toHaveLength(0);
+    await ownerPage.screenshot({ path: `${output}/phone-error-desktop.png`, fullPage: true });
+    await ownerPage.setViewportSize({ width: 390, height: 844 });
+    await ownerPage.screenshot({ path: `${output}/phone-error-mobile.png`, fullPage: true });
+    await ownerPage.setViewportSize({ width: 1280, height: 800 });
+    await withDatabase((db) => db.query("UPDATE public.master_package SET published=false WHERE id=$1", [packageId]));
+    for (const [entered, normalized] of [["08123456789", "+628123456789"], ["8123456789", "+628123456789"],
+      ["628123456789", "+628123456789"], ["+628123456789", "+628123456789"]]) {
+      await ownerPage.getByLabel("WhatsApp").fill(entered);
+      await expect(ownerPage.getByLabel("WhatsApp")).toHaveAttribute("aria-invalid", "false");
+      await ownerPage.getByRole("button", { name: "Ajukan Booking" }).click();
+      await expect(ownerPage.getByRole("alert").filter({ hasText: "Paket ini tidak tersedia" })).toBeVisible();
+      expect(bookingPosts.at(-1)).toBe(normalized);
+    }
+    expect(bookingPosts).toHaveLength(4);
     await ownerPage.screenshot({ path: `${output}/error-desktop.png`, fullPage: true });
     await withDatabase((db) => db.query("UPDATE public.master_package SET published=true WHERE id=$1", [packageId]));
+    await ownerPage.route("**/api/customer/bookings", async (route) => {
+      await route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: "INVALID_INPUT", fields: ["whatsapp"] }) });
+    });
+    await ownerPage.getByRole("button", { name: "Ajukan Booking" }).click();
+    await expect(ownerPage.getByLabel("WhatsApp")).toHaveAttribute("aria-invalid", "true");
+    await expect(ownerPage.getByLabel("WhatsApp")).toBeFocused();
+    await expect(ownerPage.locator("#whatsapp-help")).toContainText("Gunakan nomor WhatsApp Indonesia");
+    await ownerPage.unroute("**/api/customer/bookings");
+    await ownerPage.getByLabel("WhatsApp").fill("08123456789");
     await ownerPage.route("**/api/customer/bookings", async (route) => {
       await new Promise((done) => setTimeout(done, 500));
       await route.continue();
@@ -122,10 +160,40 @@ test("prepared customer route: promotion, retry, privacy, empty state and UI", a
     await expect(ownerPage.getByRole("button", { name: "Menyimpan…" })).toBeVisible();
     await ownerPage.screenshot({ path: `${output}/loading-desktop.png`, fullPage: true });
     await submitClick;
-    await expect(ownerPage.getByRole("status")).toContainText("Menunggu Konfirmasi");
+    await expect(ownerPage.getByRole("heading", { name: /Booking berhasil diajukan/ })).toBeVisible();
+    await expect(ownerPage.locator("section[role='status']")).toContainText("Menunggu Konfirmasi");
+    const submitted = ((await withDatabase((db) => db.query(`SELECT status, submission_snapshot
+      FROM public.booking WHERE submission_snapshot->>'customerName'='Rani'`))) as {
+        rows: { status: string; submission_snapshot: { whatsapp: string; note: string | null } }[];
+      }).rows;
+    expect(submitted).toHaveLength(1);
+    expect(submitted[0].status).toBe("Menunggu Konfirmasi");
+    expect(submitted[0].submission_snapshot.whatsapp).toBe("+628123456789");
+    expect(submitted[0].submission_snapshot.note).toBeNull();
+    const recordsLink = ownerPage.getByRole("link", { name: "Lihat Booking Saya" });
+    await expect(recordsLink).toBeVisible();
+    const colors = await recordsLink.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return { text: style.color, background: style.backgroundColor };
+    });
+    expect(colors).toEqual({ text: "rgb(255, 250, 247)", background: "rgb(128, 74, 80)" });
+    const light = Math.max(luminance(colors.text), luminance(colors.background));
+    const dark = Math.min(luminance(colors.text), luminance(colors.background));
+    const contrast = (light + 0.05) / (dark + 0.05);
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
+    await recordsLink.hover();
+    expect(await recordsLink.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(103, 58, 64)");
+    await recordsLink.focus();
+    await ownerPage.keyboard.press("Shift+Tab");
+    await ownerPage.keyboard.press("Tab");
+    await expect(recordsLink).toBeFocused();
+    expect(await recordsLink.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe("solid");
     expect(await ownerPage.locator('a[href^="https://wa.me/"]').count()).toBe(0);
     await ownerPage.screenshot({ path: `${output}/success-desktop.png`, fullPage: true });
-    await ownerPage.goto("/booking-saya");
+    await ownerPage.setViewportSize({ width: 390, height: 844 });
+    await ownerPage.screenshot({ path: `${output}/success-mobile.png`, fullPage: true });
+    await recordsLink.click();
+    await expect(ownerPage).toHaveURL(/\/booking-saya$/);
     await expect(ownerPage.getByRole("heading", { name: "Daftar Booking" })).toBeVisible();
     await ownerPage.reload();
     await expect(ownerPage.getByText("Rani", { exact: true })).toBeVisible();
@@ -133,14 +201,16 @@ test("prepared customer route: promotion, retry, privacy, empty state and UI", a
     await firstBooking.focus();
     await expect(firstBooking).toBeFocused();
     await firstBooking.press("Enter");
-    await expect(ownerPage.getByRole("heading", { name: "Perkembangan Booking" })).toBeVisible();
+    await expect(ownerPage.getByRole("heading", { name: "Status & Perkembangan" })).toBeVisible();
     await expect(ownerPage.getByText("14 Maret 2027").first()).toBeVisible();
-    await expect(ownerPage.getByRole("heading", { name: "Perkembangan Booking" })).toBeVisible();
+    await expect(ownerPage.getByRole("heading", { name: "Status & Perkembangan" })).toBeVisible();
     await expect(ownerPage.getByRole("listitem").filter({ hasText: "Menunggu Konfirmasi" }).last()).toBeVisible();
     await ownerPage.screenshot({ path: `${output}/records-desktop.png`, fullPage: true });
     await ownerPage.setViewportSize({ width: 390, height: 844 });
     await ownerPage.screenshot({ path: `${output}/records-mobile.png`, fullPage: true });
     expect(await ownerPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    observations.bookingForm = { invalidLocalPostCount: 0, normalizedServerAcceptedCount: 4,
+      serverFieldErrorFocused: true, successLinkColors: colors, successLinkContrast: contrast, successLinkNavigated: true };
     observations.retry = { id, counts }; observations.promotion = { before: before.promotion_id, onStart: onStart.promotion_id, onEnd: onEnd.promotion_id, after: after.promotion_id };
     observations.privacy = { anonymous: anonymous.status(), other: otherRead.status(), owner: detail.status() };
     await writeFile(`${output}/observations.json`, JSON.stringify(observations, null, 2));

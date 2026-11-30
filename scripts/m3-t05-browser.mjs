@@ -21,7 +21,7 @@ try {
     M3_T05_PREPARED_ROUTES: "1", M3_T05_EVIDENCE: output };
   execFileSync(process.execPath, ["scripts/m2-migrate.mjs"], { env: appEnv, encoding: "utf8" });
   await mkdir(output, { recursive: true });
-  execFileSync(process.execPath, ["scripts/m3-t05-erd.mjs", output], { env: appEnv, encoding: "utf8", stdio: "inherit" });
+  execFileSync(process.execPath, ["scripts/m3.1-t03-erd.mjs", output], { env: appEnv, encoding: "utf8", stdio: "inherit" });
   server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], { env: appEnv, stdio: "ignore" });
   for (let attempt = 0; attempt < 100; attempt++) {
     try { const response = await fetch(`http://127.0.0.1:${port}/api/public/packages`); if (response.ok) break; } catch {}
