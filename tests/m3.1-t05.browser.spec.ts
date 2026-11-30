@@ -59,6 +59,9 @@ async function checkRoute(page: Page, route: string, ids: string[], label: strin
   await expect(page.getByRole("combobox", { name: "Pilihan Paket" })).toHaveValue(ids[2]);
   await expect(page.getByText("PAKET PILIHAN")).toBeVisible();
   await expect(page.getByRole("heading", { name: "C Care", exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/Pilih Tanggal/).first()).toBeVisible();
+  await expect(page.getByLabel("Tanggal wedding *")).toHaveValue("");
+  await expect(page.getByRole("button", { name: /Ajukan Booking/ })).toBeDisabled();
 }
 
 test("live public and customer cards use published facts, flag, parity and booking handoff", async ({ page, browser }) => {
