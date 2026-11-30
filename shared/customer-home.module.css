@@ -1045,13 +1045,21 @@
 }
 .packages {
   margin-top: 0;
+  align-items: stretch;
 }
+.packages:has(> article button[aria-expanded="true"]) { align-items:start; }
 .packages[data-count="1"] {
   grid-template-columns: minmax(0, 1fr);
   max-width: 420px;
 }
 .packages[data-count="2"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 1050px) {
+  .packages:not([data-count="1"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .packages:not([data-count="1"]) { grid-template-columns: minmax(0, 1fr); }
 }
 .collectionState {
   margin: 24px 0 0;

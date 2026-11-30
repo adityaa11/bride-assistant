@@ -93,7 +93,7 @@ try {
     assert.equal(api.packages[0].offer.title, "Valid offer");
     assert.equal(api.packages[0].basePrice, 1000000);
     const publicHtml = await (await get(base, "/")).text();
-    for (const expected of ["Visible package", "Visible service", "Visible action", "Valid offer", active, "Harga dasar"]) assert.ok(publicHtml.includes(expected), expected);
+    for (const expected of ["Visible package", "Visible service", "Visible action", "Valid offer", active, "Harga:"]) assert.ok(publicHtml.includes(expected), expected);
     for (const denied of ["Draft secret", "Inactive secret", "Expired secret", "Draft offer secret", "Inactive offer secret", "Wrong package secret", "private"]) assert.ok(!publicHtml.includes(denied), denied);
     // Protected booking route redirects anonymous visitors; the public link passes only packageId.
     assert.ok(publicHtml.includes(`/booking?packageId=${active}`));

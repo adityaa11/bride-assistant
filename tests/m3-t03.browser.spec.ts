@@ -19,7 +19,7 @@ test("published package selection is live, responsive, accessible, empty and err
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Thoughtful Care", exact: true })).toBeVisible();
   await page.locator("#products article[data-package-id]").getByRole("button", { name: "Detail Paket" }).click();
-  await expect(page.getByText("Harga dasar")).toContainText(/Rp\s*1\.250\.000/);
+  await expect(page.getByText(/Harga:/)).toContainText(/Rp\. 1\.250\.000/);
   await expect(page.getByText("Care offer")).toBeVisible();
   await page.screenshot({ path: `${output}/public-desktop.png`, fullPage: true });
   const select = page.getByRole("link", { name: /PILIH PAKET/ });

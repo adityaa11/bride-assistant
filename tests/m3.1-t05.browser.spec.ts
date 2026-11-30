@@ -21,7 +21,16 @@ async function checkRoute(page: Page, route: string, ids: string[], label: strin
   }
   expect(await list.nth(0).evaluate((node) => getComputedStyle(node).backgroundColor))
     .not.toBe(await list.nth(1).evaluate((node) => getComputedStyle(node).backgroundColor));
+  await expect(list.nth(1)).toContainText("Service & Actions");
+  await expect(list.nth(1).locator("p[class*='price']")).toHaveText("Harga: Rp. 1.250.000");
+  await expect(list.nth(1).locator("p[class*='price']")).toBeVisible();
+  await expect(list.nth(0).locator("p[class*='price']")).toHaveText("Harga: Rp. 200.000");
+  await expect(list.nth(0).locator("li")).toHaveCount(1);
+  const selectionWidth = await list.nth(1).getByRole("link", { name: /PILIH PAKET/i }).evaluate((node) => node.getBoundingClientRect().width);
+  const cardWidth = await list.nth(1).evaluate((node) => node.getBoundingClientRect().width);
+  expect(selectionWidth).toBeGreaterThan(cardWidth - 70);
   const toggle = list.nth(1).getByRole("button", { name: "Detail Paket" });
+  await expect(toggle).toBeVisible();
   await toggle.focus();
   await expect(toggle).toBeFocused();
   expect(await toggle.evaluate((node) => getComputedStyle(node).outlineStyle)).not.toBe("none");
@@ -29,18 +38,39 @@ async function checkRoute(page: Page, route: string, ids: string[], label: strin
   await expect(list.nth(1).locator(`[id="${controls}"]`)).toHaveCount(1);
   await page.keyboard.press("Enter");
   await expect(list.nth(1).getByRole("button", { name: "Tutup Detail" })).toHaveAttribute("aria-expanded", "true");
+  await expect(list.nth(1).locator("h3")).toHaveText("B Care");
+  await expect(list.nth(1).locator("p[class*='price']")).toHaveText("Harga: Rp. 1.250.000");
+  await expect(list.nth(1).getByRole("link", { name: /PILIH PAKET/i })).toBeVisible();
   await expect(list.nth(1)).toContainText(longDescription);
   await expect(list.nth(1)).toContainText("Service 12");
-  await expect(list.nth(1)).toContainText("Action 1 · Action");
+  await expect(list.nth(1)).toContainText("Action 1");
   await expect(list.nth(1)).toContainText("Care offer");
-  await expect(list.nth(3).getByText("Rincian layanan belum tersedia.")).toBeHidden();
+  await expect(list.nth(2).locator("li:visible")).toHaveCount(3);
+  await list.nth(2).getByRole("button", { name: "Detail Paket" }).click();
+  await expect(list.nth(2).locator("li:visible")).toHaveCount(12);
+  await list.nth(2).getByRole("button", { name: "Tutup Detail" }).click();
+  await expect(list.nth(3).getByText("Rincian layanan belum tersedia.")).toBeVisible();
   await list.nth(3).getByRole("button", { name: "Detail Paket" }).click();
   await expect(list.nth(3)).toContainText("Rincian layanan belum tersedia.");
-  await expect(list.nth(3)).toContainText("Belum ada penawaran aktif.");
+  await expect(list.nth(3).locator("h3")).toHaveText(names[3]);
+  expect(await list.nth(3).getByText("Rincian layanan belum tersedia.").evaluate((node) => getComputedStyle(node).color))
+    .toBe(await list.nth(3).locator("div[class*='facts']").evaluate((node) => getComputedStyle(node).color));
+  await expect(list.nth(3)).not.toContainText("Belum ada penawaran aktif.");
   await expect(list.nth(0).getByRole("button", { name: "Detail Paket" })).toHaveAttribute("aria-expanded", "false");
+  const heights = await list.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+  expect(heights[1]).toBeGreaterThan(heights[0]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await page.screenshot({ path: join(output, `${label}-desktop.png`), fullPage: true });
+  await list.nth(1).getByRole("button", { name: "Tutup Detail" }).click();
+  await list.nth(3).getByRole("button", { name: "Tutup Detail" }).click();
+  await page.setViewportSize({ width: 870, height: 774 });
+  expect(await page.locator(route === "/" ? "#products article[data-package-id]" : "#packages article[data-package-id]").first().evaluate((node) => getComputedStyle(node.parentElement!).gridTemplateColumns.split(" ").length)).toBe(2);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: join(output, `${label}-870.png`), fullPage: true });
+  await list.first().locator("..").screenshot({ path: join(output, `${label}-grid-870.png`) });
   for (const width of [826, 390]) {
     await page.setViewportSize({ width, height: 900 });
+    if (width === 390) expect(await list.first().evaluate((node) => getComputedStyle(node.parentElement!).gridTemplateColumns.split(" ").length)).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.screenshot({ path: join(output, `${label}-${width}.png`), fullPage: true });
   }
@@ -87,10 +117,12 @@ test("live public and customer cards use published facts, flag, parity and booki
       const actionId = (await db.query("INSERT INTO public.catalogue(catalogue_type_id,name,description,active) VALUES (2,'Action 1','',true) RETURNING id")).rows[0].id as string;
       const packageIds = [];
       for (let index = 0; index < 4; index++) {
-        packageIds.push((await db.query("INSERT INTO public.master_package(name,description,duration_minutes,base_price,published,active,signature_care) VALUES ($1,$2,240,1250000,true,true,$3) RETURNING id",
-          [names[index], index === 1 ? longDescription : index === 2 ? "C".repeat(120) : index === 3 ? "" : "A thoughtful companion", index % 2 === 0])).rows[0].id as string);
+        packageIds.push((await db.query("INSERT INTO public.master_package(name,description,duration_minutes,base_price,published,active,signature_care) VALUES ($1,$2,240,$3,true,true,$4) RETURNING id",
+          [names[index], index === 1 ? longDescription : index === 2 ? "C".repeat(120) : index === 3 ? "" : "A thoughtful companion", index === 0 ? 200000 : 1250000, index % 2 === 0])).rows[0].id as string);
       }
+      await db.query("INSERT INTO public.package_catalogue(package_id,catalogue_id) VALUES ($1,$2)", [packageIds[0], serviceIds[0]]);
       for (const item of serviceIds) await db.query("INSERT INTO public.package_catalogue(package_id,catalogue_id) VALUES ($1,$2)", [packageIds[1], item]);
+      for (const item of serviceIds) await db.query("INSERT INTO public.package_catalogue(package_id,catalogue_id) VALUES ($1,$2)", [packageIds[2], item]);
       await db.query("INSERT INTO public.package_catalogue(package_id,catalogue_id) VALUES ($1,$2)", [packageIds[1], actionId]);
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
       const offer = (await db.query("INSERT INTO public.promotion(title,description,discount_type,discount_value,starts_on,ends_on,published,active) VALUES ('Care offer','A gentle saving','percentage',10,$1,$1,true,true) RETURNING id", [today])).rows[0].id;
